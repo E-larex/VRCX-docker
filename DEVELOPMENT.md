@@ -42,9 +42,20 @@ Automated checks cover website authentication, origin validation, original datab
 
 After building the Web frontend and debug server, run `node scripts/check-web-folders.mjs` to check folder naming, uploads, selection, custom background rendering/downloads, and persistence across a server restart in Chromium. The script starts isolated local services with temporary storage and synthetic website credentials, then removes its test data. Playwright is installed by `npm ci`; install Chromium with `npm exec playwright -- install chromium` (CI adds `--with-deps` for system libraries). `VRCX_TEST_PLAYWRIGHT_MODULE` can specify an external Playwright module and `VRCX_TEST_CHROMIUM` can specify the browser executable. Run the complete browser suite with `npm run test:web:browser` after building the Web frontend and debug server.
 
-Run `node scripts/check-web-auth.mjs` with the same Playwright setup to check passwordless LAN access, plaintext and Argon2id password login, rejected legacy password-file configuration, SSE, and the top-left website logout action using synthetic credentials. After building an image, `bash scripts/check-web-lan-image.sh IMAGE` checks both LAN authentication modes, Argon2id `.env` interpolation and login, rejects fixed-origin startup without a password, and verifies persistence across container recreation using an isolated volume.
+Run `node scripts/check-web-auth.mjs` with the same Playwright setup to check passwordless LAN access, plaintext and Argon2id password login, SSE, and the top-left website logout action using synthetic credentials. After building an image, `bash scripts/check-web-lan-image.sh IMAGE` checks both LAN authentication modes, Argon2id `.env` interpolation and login, rejects fixed-origin startup without a password, and verifies persistence across container recreation using an isolated volume.
 
 The Web help menu, settings, login footer, and database-upgrade error dialog omit upstream feedback and community entries. The About dialog identifies `E-larex/VRCX-docker`, credits `Map1en/VRCX-0`, labels the bundled upstream version, and retains project and third-party license access. Desktop builds keep their original entries and About dialog. Run `node scripts/check-web-about.mjs` with the Playwright setup above to check these Web surfaces, stale feedback-tab fallback, localized About content, and license access using isolated data and synthetic website credentials.
+
+## Building the Docker image
+
+From the repository root, copy `compose.example.yaml` to `compose.yaml` and `.env.example` to `.env` for a new deployment. Configure access as described in the [quick start](README.md).
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml build web
+docker compose -f compose.yaml -f compose.build.yaml up -d
+```
+
+The build override uses `vrcx-0-web:local` for both services. Include both Compose files in subsequent commands for this deployment.
 
 ## Continuous integration
 
