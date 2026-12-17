@@ -139,6 +139,36 @@ mod router_tests {
     }
 
     #[test]
+    fn every_tool_property_schema_is_an_object() {
+        fn assert_object_properties(tool: &str, schema: &serde_json::Value) {
+            if let Some(properties) = schema
+                .get("properties")
+                .and_then(serde_json::Value::as_object)
+            {
+                for (name, property) in properties {
+                    assert!(
+                        property.is_object(),
+                        "{tool}.{name} schema must be an object, got {property}"
+                    );
+                    assert_object_properties(tool, property);
+                }
+            }
+            if let Some(defs) = schema.get("$defs").and_then(serde_json::Value::as_object) {
+                for definition in defs.values() {
+                    assert_object_properties(tool, definition);
+                }
+            }
+        }
+
+        for tool in VrcxMcpServer::tool_router().list_all() {
+            assert_object_properties(
+                tool.name.as_ref(),
+                &serde_json::Value::Object((*tool.input_schema).clone()),
+            );
+        }
+    }
+
+    #[test]
     fn get_favorites_exposes_an_optional_kind_enum() {
         let router = VrcxMcpServer::tool_router();
         let tool = router
@@ -167,7 +197,11 @@ mod router_tests {
             .find(|tool| tool.name.as_ref() == "search_friend_feed")
             .expect("search_friend_feed should be registered");
 
-        for phrase in ["exact event evidence", "allHistory=true", "at most 50 rows"] {
+        for phrase in [
+            "exact event evidence",
+            "scans all history",
+            "at most 50 rows",
+        ] {
             assert!(
                 tool.description
                     .as_deref()
@@ -180,7 +214,6 @@ mod router_tests {
             "target",
             "eventTypes",
             "timeWindow",
-            "allHistory",
             "limit",
             "cursor",
         ] {

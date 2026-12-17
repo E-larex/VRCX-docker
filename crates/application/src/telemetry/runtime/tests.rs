@@ -1,6 +1,5 @@
 use super::*;
 
-use chrono::Weekday;
 use std::sync::atomic::AtomicUsize;
 use vrcx_0_application_core::{ConfigStore, MemoryConfigStore};
 
@@ -44,10 +43,6 @@ impl TelemetryEnvironment for FakeEnvironment {
 
     fn system_locale(&self) -> Option<String> {
         Some("en-US".into())
-    }
-
-    fn timezone(&self) -> Option<String> {
-        Some("UTC".into())
     }
 
     fn database_scale(&self) -> TelemetryDatabaseScale {
@@ -123,7 +118,6 @@ fn runtime_with_auth_scope(
         environment,
         transport,
         tasks: TaskSupervisor::new(),
-        backend_runtime: BackendRuntime::new(vrcx_0_application_core::RuntimeHostProfile::Desktop),
         auth_scope,
         session: HostSessionRuntime::new(),
         app_version: app_version.into(),
@@ -431,13 +425,6 @@ fn instant_past_epoch_safe(headroom: Duration) -> Instant {
 }
 
 #[test]
-fn local_weekday_uses_sunday_zero() {
-    assert_eq!(local_weekday_number(Weekday::Sun), 0);
-    assert_eq!(local_weekday_number(Weekday::Mon), 1);
-    assert_eq!(local_weekday_number(Weekday::Sat), 6);
-}
-
-#[test]
 fn send_attempts_back_off_between_retries() {
     let now = instant_past_epoch_safe(SEND_RETRY_BACKOFF);
     assert!(attempt_due(None, now));
@@ -487,8 +474,6 @@ fn theme_mode_category_resolves_system_without_unknown() {
 
 #[test]
 fn helpers_normalize_config_and_dimension_values() {
-    assert_eq!(normalize_enum_value(" On Demand "), "on_demand");
-    assert_eq!(normalize_enum_value(""), "unknown");
     assert_eq!(normalize_app_version(""), "unknown");
 }
 

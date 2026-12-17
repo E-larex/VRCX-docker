@@ -5,6 +5,7 @@ type IntegrationsSectionInput = SettingsSectionInput<
     | 'integrationPrefs'
     | 'avatarProviderConfig'
     | 'saveDiscordBoolPreference'
+    | 'saveDiscordListeningText'
     | 'setPrefs'
     | 'commit'
     | 'setTranslationApiEnabledPreference'
@@ -13,7 +14,6 @@ type IntegrationsSectionInput = SettingsSectionInput<
     | 'setYoutubeApiEnabledPreference'
     | 'openYoutubeApiDialog'
     | 'saveAvatarProviderConfig'
-    | 'avatarProviderConfigRef'
     | 'applyAvatarProviderConfig'
     | 'setAvatarProviderDialogOpen'
     | 'saveIntegrationBoolPreference'
@@ -25,6 +25,7 @@ export function buildIntegrationsSection({
     integrationPrefs,
     avatarProviderConfig,
     saveDiscordBoolPreference,
+    saveDiscordListeningText,
     setPrefs,
     commit,
     setTranslationApiEnabledPreference,
@@ -33,7 +34,6 @@ export function buildIntegrationsSection({
     setYoutubeApiEnabledPreference,
     openYoutubeApiDialog,
     saveAvatarProviderConfig,
-    avatarProviderConfigRef,
     applyAvatarProviderConfig,
     setAvatarProviderDialogOpen,
     saveIntegrationBoolPreference,
@@ -52,7 +52,6 @@ export function buildIntegrationsSection({
         setYoutubeApiEnabledPreference,
         openYoutubeApiDialog,
         saveAvatarProviderConfig,
-        avatarProviderConfigRef,
         applyAvatarProviderConfig,
         setAvatarProviderDialogOpen,
         onDiscordActiveChange: (checked: boolean) => {
@@ -63,6 +62,15 @@ export function buildIntegrationsSection({
         },
         onDiscordInstanceChange: (checked: boolean) => {
             saveDiscordBoolPreference('discordInstance', checked);
+        },
+        onDiscordShowPlayerCountChange: (checked: boolean) => {
+            saveDiscordBoolPreference('discordHidePlayerCount', !checked);
+        },
+        onDiscordListeningModeChange: (checked: boolean) => {
+            saveDiscordBoolPreference('discordListeningMode', checked);
+        },
+        onDiscordListeningTextCommit: (value: string) => {
+            saveDiscordListeningText(value);
         },
         onDiscordShowPlatformChange: (checked: boolean) => {
             saveDiscordBoolPreference('discordShowPlatform', checked);

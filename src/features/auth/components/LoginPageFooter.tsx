@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { isWebHost } from '@/platform/host';
 import { Button } from '@/ui/shadcn/button';
 
@@ -12,6 +14,7 @@ export function LoginPageFooter({
     onOpenGithub: LoginActions['openGithub'];
     onOpenDiscord: LoginActions['openDiscord'];
 }) {
+    const { t } = useTranslation();
     if (isWebHost) return null;
 
     return (
@@ -37,6 +40,7 @@ export function LoginPageFooter({
                     Discord
                 </Button>
             </div>
+            <div className="col-span-3">{t('view.login.unofficial')}</div>
         </div>
     );
 }

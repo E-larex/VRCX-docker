@@ -3,7 +3,8 @@ import type {
     FavoriteGroup,
     FavoriteGroupMap,
     FavoriteKind,
-    FavoriteRecord
+    FavoriteRecord,
+    LocalFavoriteGroup
 } from '@/domain/favorites/types';
 import {
     presenceSection,
@@ -151,16 +152,19 @@ function buildRemoteFavoriteGroups(
 }
 
 function buildLocalFavoriteGroups(
-    names: readonly string[],
+    groups: readonly LocalFavoriteGroup[],
     source: FavoriteGroupSourceMap
 ): FavoriteGroupView[] {
-    return names.map((name) => ({
-        source: 'local',
-        key: name,
-        label: name,
-        count: Array.isArray(source[name]) ? source[name].length : 0,
-        visibility: ''
-    }));
+    return groups.map((group) => {
+        const key = String(group.id);
+        return {
+            source: 'local',
+            key,
+            label: group.name,
+            count: Array.isArray(source[key]) ? source[key].length : 0,
+            visibility: ''
+        };
+    });
 }
 
 function isTranslateFn(value: unknown): value is TranslateFn {
@@ -242,6 +246,7 @@ function buildFriendFavoriteItem({
               username: friend.username || knownUser?.username
           }
         : knownUser || null;
+    const isNonFriend = !friend && profile?.isFriend !== true;
     const presence = profile?.$presence ?? null;
     const status = presence ? presenceSection(presence) : 'offline';
     const location = resolveFriendPresenceLocation(profile, {
@@ -259,7 +264,9 @@ function buildFriendFavoriteItem({
             textValue(profile?.displayName || profile?.username) ||
             translate('view.favorites.empty.user_fallback'),
         titleColor: textValue(profile?.$userColour),
-        subtitle: resolveFavoriteSubtitle(profile, location),
+        subtitle: isNonFriend
+            ? translate('view.favorites.description.not_friend')
+            : resolveFavoriteSubtitle(profile, location),
         detailText: '',
         location,
         travelingToLocation: presence ? presenceTravelingTag(presence) : '',
@@ -270,7 +277,8 @@ function buildFriendFavoriteItem({
                 ? 'default'
                 : 'secondary',
         seedData: favoriteSeedData(profile),
-        orderIndex: favoritesSortIndex?.[normalizedId] ?? index
+        orderIndex: favoritesSortIndex?.[normalizedId] ?? index,
+        isNonFriend
     };
 }
 
@@ -339,14 +347,14 @@ export function buildFavoriteLocalGroups({
     localWorldFavorites
 }: {
     kind: FavoriteKind;
-    localFriendFavoriteGroups?: readonly string[];
-    localAvatarFavoriteGroups?: readonly string[];
-    localWorldFavoriteGroups?: readonly string[];
+    localFriendFavoriteGroups?: readonly LocalFavoriteGroup[];
+    localAvatarFavoriteGroups?: readonly LocalFavoriteGroup[];
+    localWorldFavoriteGroups?: readonly LocalFavoriteGroup[];
     localFriendFavorites?: FavoriteGroupSourceMap;
     localAvatarFavorites?: FavoriteGroupSourceMap;
     localWorldFavorites?: FavoriteGroupSourceMap;
 }): FavoriteGroupView[] {
-    const names =
+    const groups =
         kind === 'friend'
             ? localFriendFavoriteGroups
             : kind === 'avatar'
@@ -359,7 +367,7 @@ export function buildFavoriteLocalGroups({
               ? localAvatarFavorites
               : localWorldFavorites;
 
-    return buildLocalFavoriteGroups(names || [], source || {});
+    return buildLocalFavoriteGroups(groups || [], source || {});
 }
 
 export function buildFavoriteAvatarHistoryGroups({

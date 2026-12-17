@@ -5,13 +5,14 @@ import {
     EyeOffIcon,
     LogOutIcon,
     MoreHorizontalIcon,
-    UsersIcon,
-    UsersRoundIcon
+    UsersIcon
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { groupIdForRow } from '@/components/dialogs/user-dialog/userDialogGroupRows';
+import { EntityAvatar } from '@/components/EntityAvatar';
+import { GroupMemberCount } from '@/components/groups/GroupMemberCount';
 import { FadeInImage } from '@/components/media/FadeInImage';
 import { TileShell } from '@/components/tile/TileShell';
 import { cn } from '@/lib/utils';
@@ -102,18 +103,10 @@ export function MyGroupCard({
         ? convertFileUrlToImageUrl(group.bannerUrl, 512)
         : '';
     const visibility = memberVisibility(group);
-    const subtitle = [
-        group.shortCode
-            ? `${group.shortCode}${group.discriminator ? `.${group.discriminator}` : ''}`
-            : '',
-        typeof group.memberCount === 'number'
-            ? t('host.tools_dialogs.group_moderation.member_count', {
-                  count: group.memberCount
-              })
-            : ''
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    const groupCode = group.shortCode
+        ? `${group.shortCode}${group.discriminator ? `.${group.discriminator}` : ''}`
+        : '';
+    const hasMemberCount = typeof group.memberCount === 'number';
 
     return (
         <div
@@ -171,27 +164,22 @@ export function MyGroupCard({
                     ) : null}
                 </div>
                 <div className="flex h-14 min-w-0 items-center gap-2 px-2.5 py-2">
-                    <span className="bg-muted relative z-10 flex size-11 shrink-0 -translate-y-4 items-center justify-center overflow-hidden rounded-md border">
-                        {iconUrl ? (
-                            <FadeInImage
-                                src={iconUrl}
-                                alt=""
-                                className="size-full object-cover"
-                                loading="lazy"
-                                fallback={
-                                    <UsersRoundIcon className="text-muted-foreground size-4" />
-                                }
-                            />
-                        ) : (
-                            <UsersRoundIcon className="text-muted-foreground size-4" />
-                        )}
-                    </span>
+                    <EntityAvatar
+                        kind="group"
+                        imageUrl={iconUrl}
+                        size="xl"
+                        className="z-10 -translate-y-4"
+                    />
                     <span className="min-w-0 flex-1">
                         <span className="object-row__title block truncate text-sm leading-tight">
                             {group.name || groupId}
                         </span>
                         <span className="object-row__meta block truncate leading-tight">
-                            {subtitle}
+                            {groupCode}
+                            {groupCode && hasMemberCount ? ' · ' : null}
+                            {hasMemberCount ? (
+                                <GroupMemberCount count={group.memberCount} />
+                            ) : null}
                         </span>
                     </span>
                     {isOwner || visibility !== 'visible' ? (

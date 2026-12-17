@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import type { RuntimeModelRef } from '@/features/assistant/components/RuntimeModelSelect';
+import type { RuntimeModelRef } from '@/components/llm/RuntimeModelSelect';
+import {
+    getEffectiveReasoningEffort,
+    getModelReasoning,
+    isOpenRouterBaseUrl
+} from '@/lib/llmReasoning';
 import { languageCodes } from '@/localization/index';
 import {
     commands,
@@ -10,8 +15,10 @@ import {
     type LlmEndpointDto
 } from '@/platform/tauri/bindings';
 import configRepository from '@/repositories/configRepository';
+import { loadLlmEndpoints } from '@/services/llmEndpointsService';
 import {
     setDiscordBoolPreference,
+    setDiscordListeningTextPreference,
     setTranslationApiConfigPreference,
     setYoutubeApiKeyPreference
 } from '@/services/preferencesService';
@@ -25,11 +32,6 @@ import {
     usePreferencesStore
 } from '@/state/preferencesStore';
 
-import {
-    getEffectiveReasoningEffort,
-    getModelReasoning,
-    isOpenRouterBaseUrl
-} from '../llm/reasoning';
 import { parseWebJson } from './settingsValues';
 
 export type SettingsIntegrationPrefs = {
@@ -61,6 +63,9 @@ type SettingsIntegrationValueKey =
 export type SettingsDiscordPrefs = {
     discordActive: boolean;
     discordInstance: boolean;
+    discordHidePlayerCount: boolean;
+    discordListeningMode: boolean;
+    discordListeningText: string;
     discordHideInvite: boolean;
     discordJoinButton: boolean;
     discordHideImage: boolean;
@@ -115,6 +120,9 @@ export function useSettingsIntegrations({ commit }: SettingsIntegrationsDeps) {
         useShallow((state) => ({
             discordActive: state.discordActive,
             discordInstance: state.discordInstance,
+            discordHidePlayerCount: state.discordHidePlayerCount,
+            discordListeningMode: state.discordListeningMode,
+            discordListeningText: state.discordListeningText,
             discordHideInvite: state.discordHideInvite,
             discordJoinButton: state.discordJoinButton,
             discordHideImage: state.discordHideImage,
@@ -222,10 +230,7 @@ export function useSettingsIntegrations({ commit }: SettingsIntegrationsDeps) {
     }
 
     function openTranslationApiDialog() {
-        useLlmEndpointsStore
-            .getState()
-            .load()
-            .catch(() => {});
+        loadLlmEndpoints().catch(() => {});
         setTranslationDefaultModel(undefined);
         loadTranslationDefaultModel().catch(() => {});
         const assignment = translationAssignment({
@@ -284,6 +289,13 @@ export function useSettingsIntegrations({ commit }: SettingsIntegrationsDeps) {
                 return () => setDiscordValue(key, previous);
             }
         );
+    }
+
+    async function saveDiscordListeningText(value: string) {
+        if (value.trim() === discordPrefs.discordListeningText) {
+            return;
+        }
+        await commit(() => setDiscordListeningTextPreference(value));
     }
 
     async function validateYoutubeApiKey(apiKey: string) {
@@ -490,6 +502,7 @@ export function useSettingsIntegrations({ commit }: SettingsIntegrationsDeps) {
         openTranslationApiDialog,
         openYoutubeApiDialog,
         saveDiscordBoolPreference,
+        saveDiscordListeningText,
         saveTranslationApiConfig,
         saveYoutubeApiKey,
         setIntegrationValue,

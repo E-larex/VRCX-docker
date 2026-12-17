@@ -399,7 +399,6 @@ struct AppUpdateRuntimeInner {
     download: Mutex<DownloadState>,
     download_notify: Notify,
     started: AtomicBool,
-    first_check_done: AtomicBool,
     hydration_notified_version: Mutex<Option<String>>,
 }
 
@@ -438,7 +437,6 @@ impl AppUpdateRuntime {
                 download: Mutex::new(DownloadState::idle()),
                 download_notify: Notify::new(),
                 started: AtomicBool::new(false),
-                first_check_done: AtomicBool::new(false),
                 hydration_notified_version: Mutex::new(None),
             }),
         }
@@ -484,7 +482,7 @@ impl AppUpdateRuntime {
     }
 
     pub async fn check_now(&self) -> AppUpdateStatusSnapshot {
-        self.run_check_cycle().await
+        self.run_check_cycle(false).await
     }
 
     pub async fn latest_release_for_channel(
@@ -576,10 +574,12 @@ impl AppUpdateRuntime {
     async fn release_for_version(&self, version: &str) -> Result<AppUpdateReleaseSnapshot> {
         let channel = release_channel_for_version(version)
             .ok_or_else(|| Error::Custom("no-pending-update".into()))?;
-        let release = if channel != self.inner.channel {
-            self.latest_release_for_channel(channel).await?
-        } else {
-            self.snapshot().release
+        let checked = self.snapshot().release.filter(|release| {
+            channel == self.inner.channel && release.canonical_version == version
+        });
+        let release = match checked {
+            Some(release) => Some(release),
+            None => self.latest_release_for_channel(channel).await?,
         };
         match release {
             Some(release)
@@ -908,11 +908,13 @@ impl AppUpdateRuntime {
 
         let runtime = self.clone();
         tasks.spawn_cancellable(move |stop_token| async move {
+            let mut startup_check = true;
             loop {
                 if stop_token.is_stop_requested() {
                     return;
                 }
-                runtime.run_check_cycle().await;
+                runtime.run_check_cycle(startup_check).await;
+                startup_check = false;
                 if !sleep_until_due_or_stopped(
                     Duration::from_secs(APP_UPDATE_CHECK_INTERVAL_SECONDS),
                     &stop_token,
@@ -925,7 +927,7 @@ impl AppUpdateRuntime {
         });
     }
 
-    async fn run_check_cycle(&self) -> AppUpdateStatusSnapshot {
+    async fn run_check_cycle(&self, startup_check: bool) -> AppUpdateStatusSnapshot {
         if self.inner.build.update_check_disabled {
             return self.snapshot();
         }
@@ -951,11 +953,7 @@ impl AppUpdateRuntime {
             .map(|release| release.canonical_version);
         let mut snapshot = run_check(&context).await;
 
-        let is_first_check = !self
-            .inner
-            .first_check_done
-            .swap(true, AtomicOrdering::AcqRel);
-        if is_first_check {
+        if startup_check {
             if let Some(installed) = self.maybe_auto_install_on_startup(&snapshot).await {
                 snapshot.has_available_update = false;
                 snapshot.detail = format!(

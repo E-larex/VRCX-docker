@@ -20,17 +20,29 @@ import type {
 } from '@/lib/mutual-friends/mutualFriendsTypes';
 
 import { isMutualFriendNodeUnavailable } from './mutualFriendsFilters';
+import { type LabelSide, placeNodeLabels } from './mutualFriendsLabelPlacement';
 import { truncateMutualFriendLabel } from './mutualFriendsPicker';
 import { mixGraphColors } from './mutualFriendsSigmaColors';
 import {
     drawMutualFriendHoverCard,
     type HoverCardStrings
 } from './mutualFriendsSigmaHoverCard';
+import {
+    createNodeImageLoader,
+    drawMutualFriendNodeImage
+} from './mutualFriendsSigmaNodeImages';
 
 const NODE_LABEL_THRESHOLD = 10;
+const DEFAULT_MIN_NODE_SIZE = 4;
+const NODE_RING_SIZE = 0.1;
+const HOVER_IMAGE_NODE_SIZE = 12;
+const MAX_NODE_SIZE = 22;
 const UNASSIGNED_COMMUNITY = -1;
 const LABEL_DENSITY = 0.7;
 const LABEL_GRID_CELL_SIZE = 140;
+const LABEL_FONT_SIZE = 14;
+const LABEL_MARGIN = 5;
+const LABEL_GAP = 2;
 const SELECTED_SIZE_SCALE = 1.35;
 const HOVER_SIZE_SCALE = 1.55;
 const NODE_DIM_STRENGTH = 0.9;
@@ -51,7 +63,6 @@ type MutualFriendsNodeAttributes = Record<string, unknown> & {
     community: number;
     communityNamed: boolean;
     degree: number;
-    forceLabel?: boolean;
     fullLabel: string;
     holeColor?: string;
     ringColor?: string;
@@ -308,14 +319,14 @@ export async function buildSigmaGraph({
     communityIndexById,
     namedCommunityIndexes,
     theme,
-    forceLabels = false
+    minNodeSize = DEFAULT_MIN_NODE_SIZE
 }: {
     graph: MutualFriendGraph;
     layoutSettings: MutualFriendsLayoutSettings;
     communityIndexById: ReadonlyMap<string, number>;
     namedCommunityIndexes: ReadonlySet<number>;
     theme: MutualFriendsGraphTheme;
-    forceLabels?: boolean;
+    minNodeSize?: number;
 }) {
     const graph = new Graph<
         MutualFriendsNodeAttributes,
@@ -331,7 +342,11 @@ export async function buildSigmaGraph({
     );
 
     for (const node of sourceGraph.nodes) {
-        const baseSize = 4 + (maxDegree ? (node.degree / maxDegree) * 18 : 0);
+        const baseSize =
+            minNodeSize +
+            (maxDegree
+                ? (node.degree / maxDegree) * (MAX_NODE_SIZE - minNodeSize)
+                : 0);
         const community =
             communityIndexById.get(node.id) ?? UNASSIGNED_COMMUNITY;
         graph.addNode(node.id, {
@@ -346,7 +361,6 @@ export async function buildSigmaGraph({
             community,
             communityNamed: namedCommunityIndexes.has(community),
             ringColor: NODE_RING_COLOR,
-            forceLabel: forceLabels,
             type: isMutualFriendNodeUnavailable(node) ? 'hollow' : 'border',
             zIndex: 1
         });
@@ -432,7 +446,10 @@ export function renderSigmaGraph({
     crossCommunityOnlyRef,
     onSelectNode,
     onOpenNode,
-    hoverCardStringsRef
+    hoverCardStringsRef,
+    nodeImageUrlByIdRef,
+    nodeImagesOnHover = false,
+    avoidLabelCollisions = false
 }: {
     graph: MutualFriendsSigmaGraph;
     container: HTMLElement;
@@ -444,6 +461,9 @@ export function renderSigmaGraph({
     onSelectNode: (nodeId: string) => void;
     onOpenNode?: (nodeId: string) => void;
     hoverCardStringsRef: { current: HoverCardStrings };
+    nodeImageUrlByIdRef?: { current: ReadonlyMap<string, string> };
+    nodeImagesOnHover?: boolean;
+    avoidLabelCollisions?: boolean;
 }) {
     destroySigmaInstance(instanceRef, resizeObserverRef);
     const reducedMotion = prefersReducedMotion();
@@ -452,8 +472,13 @@ export function renderSigmaGraph({
     let hovered: string | null = null;
     let isPointerOverNode = false;
     let neighbors = new Set<string>();
+    let labelSides: ReadonlyMap<string, LabelSide> | null = avoidLabelCollisions
+        ? new Map()
+        : null;
+    let labelLayoutDirty = avoidLabelCollisions;
 
     const repaint = () => renderer.refresh({ skipIndexation: true });
+    const imageLoader = createNodeImageLoader(repaint);
 
     const reduceNode = (
         node: string,
@@ -469,12 +494,18 @@ export function renderSigmaGraph({
         const isHovered = node === hovered;
         const isNeighbor = neighbors.has(node);
         const stayLit = isHovered || isNeighbor || isSelected;
+        const restingLabelVisibility = labelSides
+            ? labelSides.has(node)
+                ? ('visible' as const)
+                : ('hidden' as const)
+            : ('auto' as const);
 
         const result = {
             ...data,
             labelColor: theme.labelColor,
             labelFont: 'Arial',
-            labelSize: 14,
+            labelSize: LABEL_FONT_SIZE,
+            labelPosition: labelSides?.get(node) ?? data.labelPosition,
             backdropVisibility: 'hidden' as const,
             ringColor: NODE_RING_COLOR,
             borderColor: NODE_RING_COLOR,
@@ -493,15 +524,12 @@ export function renderSigmaGraph({
             result.color = baseColor;
             result.ringColor = NODE_RING_COLOR;
             result.labelVisibility =
-                attributes.forceLabel === true ||
-                isSelected ||
-                (isNeighbor && dim > 0.5)
+                isSelected || (isNeighbor && dim > 0.5)
                     ? 'visible'
-                    : 'auto';
+                    : restingLabelVisibility;
             result.zIndex = isSelected ? 3 : 2;
         } else {
-            result.labelVisibility =
-                attributes.forceLabel === true ? 'visible' : 'auto';
+            result.labelVisibility = restingLabelVisibility;
             result.color = mixGraphColors(
                 baseColor,
                 theme.backgroundColor,
@@ -516,6 +544,17 @@ export function renderSigmaGraph({
             if (dim > 0.5) {
                 result.label = '';
             }
+        }
+        if (
+            nodeImagesOnHover &&
+            (isHovered || isNeighbor) &&
+            attributes.type !== 'hollow' &&
+            nodeImageUrlByIdRef?.current.has(node)
+        ) {
+            result.size = Math.max(
+                result.size,
+                baseSize + (HOVER_IMAGE_NODE_SIZE - baseSize) * dim
+            );
         }
         result.borderColor =
             attributes.type === 'hollow' ? result.color : result.ringColor;
@@ -589,7 +628,7 @@ export function renderSigmaGraph({
                     layerBorder({
                         borders: [
                             {
-                                size: 0.1,
+                                size: NODE_RING_SIZE,
                                 color: {
                                     attribute: 'borderColor',
                                     default: NODE_RING_COLOR
@@ -613,7 +652,10 @@ export function renderSigmaGraph({
                         ]
                     })
                 ],
-                label: { font: { family: 'Arial', size: 14 } }
+                label: {
+                    font: { family: 'Arial', size: LABEL_FONT_SIZE },
+                    margin: LABEL_MARGIN
+                }
             },
             edges: {
                 paths: [
@@ -635,6 +677,7 @@ export function renderSigmaGraph({
     });
     instanceRef.current = renderer;
     resizeObserverRef.current = new ResizeObserver(() => {
+        labelLayoutDirty = avoidLabelCollisions;
         renderer.resize();
         renderer.refresh();
     });
@@ -643,14 +686,62 @@ export function renderSigmaGraph({
     const hoverCanvas = renderer.createCanvas('mutual-friend-hover', {
         afterLayer: 'stage',
         style: {
-            pointerEvents: 'none',
-            top: '0',
-            left: '0',
-            width: '100%',
-            height: '100%'
+            pointerEvents: 'none'
         }
     });
-    const drawHoverCard = () => {
+    const drawNodeImages = (
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number
+    ) => {
+        const urls = nodeImageUrlByIdRef?.current;
+        if (!urls?.size) {
+            return;
+        }
+        const dim = hoverTransition.value;
+        const hoverNodes = hovered && dim > 0 ? [hovered, ...neighbors] : [];
+        for (const node of nodeImagesOnHover ? hoverNodes : graph.nodes()) {
+            const url = urls.get(node);
+            if (
+                !url ||
+                !graph.hasNode(node) ||
+                graph.getNodeAttribute(node, 'type') === 'hollow'
+            ) {
+                continue;
+            }
+            const data = renderer.getNodeDisplayData(node);
+            if (!data) {
+                continue;
+            }
+            const { x, y } = renderer.framedGraphToViewport(data);
+            const size = renderer.scaleSize(data.size);
+            if (
+                x + size < 0 ||
+                y + size < 0 ||
+                x - size > width ||
+                y - size > height
+            ) {
+                continue;
+            }
+            const image = imageLoader.get(url);
+            if (!image) {
+                continue;
+            }
+            const stayLit =
+                node === hovered ||
+                neighbors.has(node) ||
+                node === selectedNodeIdRef.current;
+            const restingAlpha = stayLit ? 1 : 1 - dim * NODE_DIM_STRENGTH;
+            drawMutualFriendNodeImage(
+                ctx,
+                image,
+                { x, y, radius: size * (1 - NODE_RING_SIZE) },
+                nodeImagesOnHover ? dim : restingAlpha,
+                themeRef.current.backgroundColor
+            );
+        }
+    };
+    const drawOverlay = () => {
         const { width, height } = renderer.getDimensions();
         const pixelRatio = window.devicePixelRatio || 1;
         const pixelWidth = Math.round(width * pixelRatio);
@@ -662,12 +753,15 @@ export function renderSigmaGraph({
             hoverCanvas.width = pixelWidth;
             hoverCanvas.height = pixelHeight;
         }
+        hoverCanvas.style.width = `${width}px`;
+        hoverCanvas.style.height = `${height}px`;
         const ctx = hoverCanvas.getContext('2d');
         if (!ctx) {
             return;
         }
         ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         ctx.clearRect(0, 0, width, height);
+        drawNodeImages(ctx, width, height);
         if (!isPointerOverNode || !hovered || !graph.hasNode(hovered)) {
             return;
         }
@@ -689,8 +783,56 @@ export function renderSigmaGraph({
         );
     };
 
+    const measureContext = avoidLabelCollisions
+        ? document.createElement('canvas').getContext('2d')
+        : null;
+    const layoutLabels = () => {
+        if (!labelLayoutDirty || !measureContext) {
+            return;
+        }
+        labelLayoutDirty = false;
+        measureContext.font = `${LABEL_FONT_SIZE}px Arial`;
+        const { width, height } = renderer.getDimensions();
+        labelSides = placeNodeLabels(
+            graph.nodes().flatMap((node) => {
+                const data = renderer.getNodeDisplayData(node);
+                if (!data) {
+                    return [];
+                }
+                const attributes = graph.getNodeAttributes(node);
+                return [
+                    {
+                        id: node,
+                        ...renderer.framedGraphToViewport(data),
+                        radius: renderer.scaleSize(attributes.baseSize),
+                        labelWidth: measureContext.measureText(attributes.label)
+                            .width,
+                        priority: attributes.degree
+                    }
+                ];
+            }),
+            {
+                width,
+                height,
+                labelHeight: LABEL_FONT_SIZE,
+                margin: LABEL_MARGIN,
+                gap: LABEL_GAP
+            }
+        );
+        renderer.scheduleRefresh({ skipIndexation: true });
+    };
+    const markLabelLayoutDirty = () => {
+        labelLayoutDirty = avoidLabelCollisions;
+    };
+    const afterRender = () => {
+        layoutLabels();
+        drawOverlay();
+    };
+    const camera = renderer.getCamera();
+
     renderer.removeAllListeners();
-    renderer.on('afterRender', drawHoverCard);
+    renderer.on('afterRender', afterRender);
+    camera.on('updated', markLabelLayoutDirty);
     renderer.on('enterNode', ({ node }) => {
         container.style.cursor = 'pointer';
         isPointerOverNode = true;
@@ -757,11 +899,14 @@ export function renderSigmaGraph({
         applyEdgeEmphasis() {
             repaint();
         },
+        applyNodeImages: repaint,
         dispose() {
             container.style.cursor = '';
+            imageLoader.dispose();
             cancelTransition(hoverTransition);
             cancelTransition(selectionTransition);
-            renderer.removeListener('afterRender', drawHoverCard);
+            renderer.removeListener('afterRender', afterRender);
+            camera.removeListener('updated', markLabelLayoutDirty);
             renderer.killLayer('mutual-friend-hover');
         }
     };

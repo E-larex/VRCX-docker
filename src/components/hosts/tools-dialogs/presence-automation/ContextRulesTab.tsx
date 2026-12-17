@@ -98,9 +98,9 @@ export function ContextRulesTab({
         () =>
             createGroupOptions({
                 remoteGroups: favoriteWorldGroups,
-                localGroups: localWorldFavorites.groupNames
+                localGroups: localWorldFavorites.groups
             }),
-        [favoriteWorldGroups, localWorldFavorites.groupNames]
+        [favoriteWorldGroups, localWorldFavorites.groups]
     );
     const instanceOptions = useMemo(
         () => createInstanceOptions(instanceTypes, t),
@@ -520,6 +520,27 @@ export function ContextRulesTab({
                             update(selectedRule.id, (current) =>
                                 updateRuleAction(current, {
                                     statusDescription: value
+                                })
+                            )
+                        }
+                        pronounsEnabled={hasRuleAction(
+                            selectedRule,
+                            'pronouns'
+                        )}
+                        pronouns={selectedRule.actions?.pronouns || ''}
+                        onPronounsEnabledChange={(checked) =>
+                            update(selectedRule.id, (current) =>
+                                checked
+                                    ? updateRuleAction(current, {
+                                          pronouns: ''
+                                      })
+                                    : removeRuleAction(current, 'pronouns')
+                            )
+                        }
+                        onPronounsChange={(value) =>
+                            update(selectedRule.id, (current) =>
+                                updateRuleAction(current, {
+                                    pronouns: value
                                 })
                             )
                         }

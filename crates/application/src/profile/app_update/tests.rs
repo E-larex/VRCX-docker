@@ -59,10 +59,15 @@ impl MockUpdaterPort {
 impl UpdaterPort for MockUpdaterPort {
     async fn check(
         &self,
-        _request: UpdaterCheckRequest,
+        request: UpdaterCheckRequest,
     ) -> vrcx_0_application_core::Result<Option<UpdaterMetadata>> {
         self.check_count.fetch_add(1, AtomicOrdering::Relaxed);
-        Ok(None)
+        Ok(Some(UpdaterMetadata {
+            current_version: request.current_version,
+            version: request.expected_version,
+            date: None,
+            body: None,
+        }))
     }
 
     async fn download(
@@ -627,6 +632,60 @@ async fn install_waits_for_another_download_before_switching() {
         .expect("install resumes after the other download");
     assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 1);
     assert!(!context.port.download_requests.lock().unwrap()[0].allow_downgrades);
+}
+
+#[tokio::test]
+async fn install_resolves_a_same_channel_version_before_any_update_check() {
+    let mut context = app_update_test_context([]);
+    let inner = Arc::get_mut(&mut context.runtime.inner).unwrap();
+    inner.release_catalog = Arc::new(TestAppUpdateReleaseCatalog {
+        releases: vec![release(
+            "v2.15.1",
+            false,
+            vec![asset(
+                "latest_windows.json",
+                "uploaded",
+                "https://example.test/latest_windows.json",
+            )],
+        )],
+    });
+    *context.runtime.inner.status.lock().unwrap() = AppUpdateStatusSnapshot::idle();
+
+    let metadata = context
+        .runtime
+        .install("2.15.1")
+        .await
+        .expect("same-channel install resolves the release from the catalog");
+
+    assert_eq!(metadata.version, "2.15.1");
+    let requests = context.port.download_requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].expected_version, "2.15.1");
+    assert!(!requests[0].allow_downgrades);
+}
+
+#[tokio::test]
+async fn only_the_startup_check_auto_installs_an_available_update() {
+    let mut context = app_update_test_context([]);
+    let inner = Arc::get_mut(&mut context.runtime.inner).unwrap();
+    inner.release_catalog = Arc::new(TestAppUpdateReleaseCatalog {
+        releases: vec![release(
+            "v2.15.1",
+            false,
+            vec![asset(
+                "latest_windows.json",
+                "uploaded",
+                "https://example.test/latest_windows.json",
+            )],
+        )],
+    });
+
+    let manual = context.runtime.check_now().await;
+    assert!(manual.has_available_update);
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
+
+    context.runtime.run_check_cycle(true).await;
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 1);
 }
 
 #[tokio::test]

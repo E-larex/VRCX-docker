@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
     resolveSidebarStatusDotClassName,
     type SidebarFriendRecord
-} from '@/components/sidebar/friends-sidebar/friendsSidebarModel';
+} from '@/components/friends/friendStatusModel';
 import { cn } from '@/lib/utils';
 import { copyTextToClipboard } from '@/services/clipboardService';
 import {
@@ -81,7 +81,7 @@ const FavoriteCard = memo(function FavoriteCard({
     );
     const normalizedCurrentUserId = normalizeEntityId(currentUserId);
     const canSendInvite = Boolean(instanceActionGate?.canInvite);
-    const canBoop = Boolean(currentUserSnapshot?.isBoopingEnabled);
+    const canBoop = currentUserSnapshot?.isBoopingEnabled === true;
     const currentAvatarId = currentUserSnapshot?.currentAvatar || '';
     const isFriendCard = item.kind === 'friend';
     const friendHoverCardProps = {
@@ -159,13 +159,14 @@ const FavoriteCard = memo(function FavoriteCard({
     const showPlayerCountBadge = Boolean(
         item.kind === 'world' && (item.playerCount || 0) > 0
     );
-    const friendStatusSource: SidebarFriendRecord | null = isFriendCard
-        ? {
-              ...item.seedData,
-              id: item.seedData?.id || item.id,
-              displayName: item.seedData?.displayName || item.title
-          }
-        : null;
+    const friendStatusSource: SidebarFriendRecord | null =
+        isFriendCard && !item.isNonFriend
+            ? {
+                  ...item.seedData,
+                  id: item.seedData?.id || item.id,
+                  displayName: item.seedData?.displayName || item.title
+              }
+            : null;
     const statusDotClassName = friendStatusSource
         ? resolveSidebarStatusDotClassName(friendStatusSource)
         : '';

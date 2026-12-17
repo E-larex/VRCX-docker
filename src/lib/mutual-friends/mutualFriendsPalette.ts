@@ -82,6 +82,7 @@ export function buildMutualFriendsGraphTheme(
     isDarkMode: boolean,
     container: HTMLElement | null = null
 ): MutualFriendsGraphTheme {
+    const labelColor = isDarkMode ? '#e2e8f0' : '#111827';
     return {
         communityPalette: mutualFriendsCommunityPalette(isDarkMode),
         neutralCommunityColor: mutualFriendsNeutralCommunityColor(isDarkMode),
@@ -89,7 +90,7 @@ export function buildMutualFriendsGraphTheme(
         edgeColor: isDarkMode ? '#242c37' : '#dfe4ea',
         edgeCrossColor: isDarkMode ? '#4d5f78' : '#a3b0c2',
         edgeActiveColor: isDarkMode ? '#8fa3bd' : '#64748b',
-        labelColor: isDarkMode ? '#e2e8f0' : '#111827',
+        labelColor,
         hoverCardBackground: readCssColor(
             container,
             '--popover',

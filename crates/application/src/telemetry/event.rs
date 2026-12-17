@@ -7,8 +7,26 @@ pub enum TelemetryClientEvent {
         route: String,
         landing: bool,
     },
+    PageDwell {
+        route: String,
+        duration_ms: u32,
+    },
     ToolOpen {
         tool: String,
+    },
+    DialogTabView {
+        dialog: String,
+        tab: String,
+        landing: bool,
+    },
+    LongFrame {
+        route: String,
+        dialog: Option<String>,
+        duration_ms: u32,
+    },
+    SlowCommand {
+        command: String,
+        duration_ms: u32,
     },
     RouteError {
         error_class: String,

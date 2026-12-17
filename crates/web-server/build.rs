@@ -80,6 +80,7 @@ fn selected(path: &[String]) -> bool {
                 | "deep_link"
                 | "desktop_notification"
                 | "desktop_widget"
+                | "heart_rate"
                 | "privacy_lock"
                 | "registry_backup"
                 | "vr_overlay"
@@ -144,7 +145,11 @@ fn module(
         if let Item::Fn(f) = &mut item {
             if matches!(
                 f.sig.ident.to_string().as_str(),
-                "app__save_image_file"
+                "app__annual_recap_view"
+                    | "app__annual_recap_mark_notified"
+                    | "app__annual_recap_photo"
+                    | "app__annual_recap_audio_prepare"
+                    | "app__save_image_file"
                     | "app__game_isolation_set"
                     | "app__mcp_server_open_client_install"
             ) {

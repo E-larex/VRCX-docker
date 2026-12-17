@@ -1,4 +1,4 @@
-import { EyeOffIcon, UsersIcon, type LucideIcon } from 'lucide-react';
+import { EyeOffIcon, UsersIcon } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shallow } from 'zustand/shallow';
@@ -9,7 +9,8 @@ import { InstanceVisitedBadge } from '@/components/instances/InstanceVisitedBadg
 import { useLanguageNames } from '@/components/language/useLanguageNames';
 import {
     ToolbarFilterMenu,
-    ToolbarRefreshButton
+    ToolbarRefreshButton,
+    ToolbarToggle
 } from '@/components/layout/ToolbarControls';
 import { normalizeLocationText } from '@/components/location/locationModel';
 import type { WorldProfileRecord } from '@/domain/entities/world';
@@ -22,7 +23,6 @@ import type {
 import vrchatInstanceRepository from '@/repositories/vrchatInstanceRepository';
 import { isRecord } from '@/shared/utils/record';
 import { structuralEqual } from '@/shared/utils/structuralEqual';
-import { Button } from '@/ui/shadcn/button';
 import {
     DropdownMenuCheckboxItem,
     DropdownMenuGroup,
@@ -33,13 +33,17 @@ import {
     DropdownMenuSeparator
 } from '@/ui/shadcn/dropdown-menu';
 
+import { customInstanceDescription } from './worldDialogInstanceRows';
 import {
     InstanceUserTiles,
     WorldInstancesEmptyState,
     resolveLaunchLocation,
     type WorldDialogInstanceRow
 } from './WorldDialogViewParts';
-import { instanceCreateOptionLabel } from './worldInstanceCreateOptions';
+import {
+    instanceCreateOptionLabel,
+    instanceCreateOptionTranslation
+} from './worldInstanceCreateOptions';
 import {
     EMPTY_WORLD_INSTANCE_FILTER,
     activeWorldInstanceFilterCount,
@@ -48,7 +52,11 @@ import {
     worldInstanceOccupancy,
     type WorldInstanceFilter
 } from './worldInstanceFilters';
-import { WorldInstanceRowTitle } from './WorldInstanceRowTitle';
+import {
+    WorldInstanceLanguage,
+    WorldInstanceRowTitle,
+    type WorldInstanceTag
+} from './WorldInstanceRowTitle';
 import { WorldSidebarPinButton } from './WorldSidebarPinButton';
 
 function record(value: unknown): Record<string, unknown> {
@@ -61,35 +69,6 @@ function stringList(value: unknown): string[] {
         : [];
 }
 
-function WorldInstanceQuickFilter({
-    icon: Icon,
-    label,
-    pressed,
-    onPressedChange
-}: {
-    icon: LucideIcon;
-    label: string;
-    pressed: boolean;
-    onPressedChange: (pressed: boolean) => void;
-}) {
-    return (
-        <Button
-            type="button"
-            variant="outline"
-            aria-pressed={pressed}
-            data-vrcx-0-control="toolbar"
-            className={cn(
-                'vrcx-0-toolbar-control',
-                pressed && 'vrcx-0-toolbar-control-active'
-            )}
-            onClick={() => onPressedChange(!pressed)}
-        >
-            <Icon data-icon="inline-start" />
-            {label}
-        </Button>
-    );
-}
-
 function toggle(values: string[], value: string, checked: boolean) {
     return checked
         ? [...values.filter((item) => item !== value), value]
@@ -98,9 +77,10 @@ function toggle(values: string[], value: string, checked: boolean) {
 
 type WorldInstanceRowProps = {
     instance: WorldDialogInstanceRow;
-    tags: string[];
+    tags: WorldInstanceTag[];
     worldId: string;
     worldName: string;
+    worldDescription: string;
     worldCapacity: number;
     currentUserId: string | null;
     worldDialogShortName: string;
@@ -115,6 +95,7 @@ const WorldInstanceRow = memo(
         tags,
         worldId,
         worldName,
+        worldDescription,
         worldCapacity,
         currentUserId,
         worldDialogShortName,
@@ -152,14 +133,11 @@ const WorldInstanceRow = memo(
                                 instanceRef.displayName ||
                                     instanceRecord.displayName
                             )}
-                            description={normalizeLocationText(
-                                instanceRef.description
+                            description={customInstanceDescription(
+                                instanceRef.description,
+                                worldDescription
                             )}
                             tags={tags}
-                            languageSource={{
-                                ...instanceRef,
-                                ...instanceRecord
-                            }}
                             locationWorldProps={{
                                 locationObject: {
                                     ...instanceRef,
@@ -197,30 +175,38 @@ const WorldInstanceRow = memo(
                             />
                         )}
                     </div>
-                    <InstanceActionBar
-                        className="text-muted-foreground group-hover/row:text-foreground min-w-0 flex-wrap justify-start sm:justify-end"
-                        target={{
-                            location,
-                            shortName: launchToken,
-                            worldName: normalizeLocationText(
-                                worldName ||
-                                    instanceRecord.worldName ||
-                                    instanceWorld.name
-                            )
-                        }}
-                        instance={instance}
-                        friendCount={
-                            Number(instanceRecord.friendCount) || undefined
-                        }
-                        playerCount={playerCount}
-                        capacity={capacity}
-                        instanceInfoPlacement="start"
-                        instanceCountAlign="right"
-                        instanceSummaryOrder="markers-first"
-                        showHistory={showHistory}
-                        historyTooltip="Visit history"
-                        onHistory={onShowHistory}
-                    />
+                    <div className="flex min-w-0 items-center gap-3 sm:justify-end">
+                        <WorldInstanceLanguage
+                            languageSource={{
+                                ...instanceRef,
+                                ...instanceRecord
+                            }}
+                        />
+                        <InstanceActionBar
+                            className="text-muted-foreground group-hover/row:text-foreground min-w-0 flex-wrap justify-start sm:justify-end"
+                            target={{
+                                location,
+                                shortName: launchToken,
+                                worldName: normalizeLocationText(
+                                    worldName ||
+                                        instanceRecord.worldName ||
+                                        instanceWorld.name
+                                )
+                            }}
+                            instance={instance}
+                            friendCount={
+                                Number(instanceRecord.friendCount) || undefined
+                            }
+                            playerCount={playerCount}
+                            capacity={capacity}
+                            instanceInfoPlacement="start"
+                            instanceCountAlign="right"
+                            instanceSummaryOrder="markers-first"
+                            showHistory={showHistory}
+                            historyTooltip="Visit history"
+                            onHistory={onShowHistory}
+                        />
+                    </div>
                 </div>
                 <div className="pl-6.5">
                     <InstanceUserTiles
@@ -333,7 +319,7 @@ export function WorldDialogInstancesPanel({
         <>
             <div className="flex flex-wrap items-center gap-2">
                 <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-                    <WorldInstanceQuickFilter
+                    <ToolbarToggle
                         icon={UsersIcon}
                         label={t('dialog.world.instances.filter_with_friends')}
                         pressed={filter.withFriends}
@@ -341,7 +327,7 @@ export function WorldDialogInstancesPanel({
                             patchFilter({ withFriends })
                         }
                     />
-                    <WorldInstanceQuickFilter
+                    <ToolbarToggle
                         icon={EyeOffIcon}
                         label={t(
                             'dialog.world.instances.filter_hide_unavailable'
@@ -490,9 +476,9 @@ export function WorldDialogInstancesPanel({
             </div>
             <div
                 className={cn(
-                    'flex flex-col',
+                    'flex shrink-0 flex-col',
                     visibleRows.length &&
-                        'bg-card ring-stroke-subtle overflow-hidden rounded-xl ring-1'
+                        'bg-card/40 overflow-hidden rounded-md border'
                 )}
             >
                 {visibleRows.length ? (
@@ -501,19 +487,31 @@ export function WorldDialogInstancesPanel({
                         const categoryId = normalizeLocationText(
                             instanceRef.categoryId
                         );
-                        const tags = [
+                        const tags: WorldInstanceTag[] = [
                             ...(categoryId
                                 ? [
-                                      optionLabel(
-                                          categoryId,
-                                          categoryById,
-                                          'category'
-                                      )
+                                      {
+                                          label: optionLabel(
+                                              categoryId,
+                                              categoryById,
+                                              'category'
+                                          )
+                                      }
                                   ]
                                 : []),
-                            ...stringList(instanceRef.vibeIds).map((id) =>
-                                optionLabel(id, vibeById, 'vibe')
-                            )
+                            ...stringList(instanceRef.vibeIds).map((id) => {
+                                const vibe = vibeById.get(id);
+                                return vibe
+                                    ? {
+                                          label: vibe.name,
+                                          hint: instanceCreateOptionTranslation(
+                                              vibe,
+                                              'vibe',
+                                              t
+                                          )
+                                      }
+                                    : { label: id };
+                            })
                         ];
                         return (
                             <WorldInstanceRow
@@ -522,6 +520,7 @@ export function WorldDialogInstancesPanel({
                                 tags={tags}
                                 worldId={world.id}
                                 worldName={world.name}
+                                worldDescription={world.description}
                                 worldCapacity={world.capacity}
                                 currentUserId={currentUserId}
                                 worldDialogShortName={worldDialogShortName}

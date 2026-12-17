@@ -1,13 +1,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use vrcx_0_application::avatars::cloudflare_block;
 use vrcx_0_application::telemetry::TelemetryRuntime;
 use vrcx_0_application_core::{
     Error, Result, RuntimeDiagnostics, RuntimeOperationStatus, RuntimeSyncEngine, WebClient,
 };
 use vrcx_0_integrations::external_api::{self, ExternalHttpRequestInput};
 
-pub use vrcx_0_integrations::external_api::ExternalApiExecuteResponse;
+pub use vrcx_0_integrations::external_api::{
+    ExternalApiAvatarSearchResponse, ExternalApiExecuteResponse,
+};
 
 #[derive(Clone)]
 pub struct ExternalApiRuntime {
@@ -32,35 +35,29 @@ impl ExternalApiRuntime {
         }
     }
 
-    pub async fn avatar_search(
-        &self,
-        url: String,
-        vrcx_id: String,
-    ) -> Result<ExternalApiExecuteResponse> {
+    pub async fn avatar_search(&self, url: String) -> Result<ExternalApiAvatarSearchResponse> {
         let provider_url = url.clone();
-        let result = self
+        let response = self
             .execute(
                 "app__external_api_avatar_search_get",
                 "Searching external avatar provider.",
                 external_api::ExternalApiScope::AvatarSearch,
                 || {
                     let url = require_text(url, "ExternalApiAvatarSearchGet requires url.")?;
-                    let vrcx_id =
-                        require_text(vrcx_id, "ExternalApiAvatarSearchGet requires vrcxId.")?;
-                    Ok(external_api::avatar_search_get_input(&url, &vrcx_id))
+                    Ok(external_api::avatar_search_get_input(&url))
                 },
             )
-            .await;
-        if let Ok(response) = &result {
-            if response.status != 200 {
-                self.telemetry.record_avatar_search_failure(
-                    &provider_url,
-                    response.status,
-                    &response.data,
-                );
-            }
+            .await?;
+        let server_blocked = response.status != 200 && cloudflare_block(&response.data).is_some();
+        if response.status != 200 && !server_blocked {
+            self.telemetry
+                .record_avatar_search_failure(&provider_url, response.status);
         }
-        result
+        Ok(ExternalApiAvatarSearchResponse {
+            status: response.status,
+            avatars: parse_avatar_search_body(response.status, &response.data),
+            server_blocked,
+        })
     }
 
     pub async fn youtube_video_metadata(
@@ -201,4 +198,32 @@ fn require_text(value: String, message: &str) -> Result<String> {
         return Err(Error::Custom(message.into()));
     }
     Ok(value)
+}
+
+fn parse_avatar_search_body(status: i32, body: &str) -> Option<Vec<serde_json::Value>> {
+    if status != 200 {
+        return None;
+    }
+    match serde_json::from_str(body) {
+        Ok(serde_json::Value::Array(avatars)) => Some(avatars),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::parse_avatar_search_body;
+
+    #[test]
+    fn avatar_search_body_parses_only_successful_arrays() {
+        assert_eq!(
+            parse_avatar_search_body(200, r#"[{"id":"avtr_a"}]"#),
+            Some(vec![json!({ "id": "avtr_a" })])
+        );
+        assert_eq!(parse_avatar_search_body(200, r#"{"id":"avtr_a"}"#), None);
+        assert_eq!(parse_avatar_search_body(200, "<html>"), None);
+        assert_eq!(parse_avatar_search_body(403, "[]"), None);
+    }
 }

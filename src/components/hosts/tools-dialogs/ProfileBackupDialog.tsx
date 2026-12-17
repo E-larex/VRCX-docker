@@ -5,7 +5,7 @@ import {
     RotateCcwIcon,
     SaveIcon
 } from 'lucide-react';
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { formatDateTime } from '@/lib/dateTime';
@@ -194,7 +194,7 @@ export function ProfileBackupDialog({
     const runningPhaseKey = profileBackupPhaseKey(status);
     const runningPhaseLabel = t(runningPhaseKey);
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         if (open) {
             void refreshRollbackState();
         }
@@ -477,7 +477,7 @@ export function ProfileBackupDialog({
                                     <NumberField
                                         id="profile-backup-keep-count"
                                         min={2}
-                                        max={6}
+                                        max={30}
                                         allowOutOfRange
                                         disabled={disabled}
                                         value={

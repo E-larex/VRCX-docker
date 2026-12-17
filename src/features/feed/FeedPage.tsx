@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { PreviousInstancesTableDialog } from '@/components/dialogs/PreviousInstancesTableDialog';
+import { InstanceHistoryDialog } from '@/components/dialogs/InstanceHistoryDialog';
 import { PageBody, PageScaffold } from '@/components/layout/PageScaffold';
 import {
     readFeedRouteUserIds,
@@ -205,6 +205,12 @@ function FeedTableMode({
         ]
     );
 
+    const { columnOrderLocked, columnVisibility } = tableModel;
+    const columnLayout = useMemo(
+        () => ({ columnOrderLocked, columnVisibility, table }),
+        [columnOrderLocked, columnVisibility, table]
+    );
+
     const emptyFilterModel = useMemo(
         () => ({
             hasActiveFilters: Boolean(
@@ -243,6 +249,7 @@ function FeedTableMode({
     return (
         <>
             <FeedToolbar
+                columnLayout={columnLayout}
                 onViewModeChange={onViewModeChange}
                 filterModel={filterModel}
                 filterCommands={filterCommands}
@@ -299,7 +306,7 @@ function FeedTableMode({
                     />
                 )}
             </PageBody>
-            <PreviousInstancesTableDialog
+            <InstanceHistoryDialog
                 open={previousInstancesDialog.open}
                 onOpenChange={previousInstancesDialog.setOpen}
                 title={previousInstancesDialog.title}

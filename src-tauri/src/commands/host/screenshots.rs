@@ -18,7 +18,7 @@ use vrcx_0_core::screenshots::{
 
 use vrcx_0_host_desktop::host_capabilities::{require_host_capability, HostCapability};
 
-fn ensure_screenshot_read_allowed(state: &AppState, path: &str) -> Result<(), AppError> {
+pub(crate) fn ensure_screenshot_read_allowed(state: &AppState, path: &str) -> Result<(), AppError> {
     state
         .runtime_host()
         .screenshots()
@@ -244,7 +244,7 @@ pub async fn app__get_screenshots_in_windows(
     require_host_capability(HostCapability::ScreenshotCache)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("window screenshots", move || {
-        screenshots.screenshots_in_windows(&windows, limit_per_window)
+        screenshots.screenshots_in_windows(&windows, limit_per_window, false, "")
     })
     .await
 }
@@ -309,8 +309,7 @@ pub async fn app__delete_all_screenshot_metadata(
     require_host_capability(HostCapability::ScreenshotCache)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("screenshot metadata clear", move || {
-        screenshots.delete_all_metadata();
-        Ok::<_, AppError>(())
+        Ok::<_, AppError>(screenshots.delete_all_metadata()?)
     })
     .await
 }

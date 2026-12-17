@@ -8,6 +8,11 @@ import { FeedDetailCell } from '@/components/feed/FeedDetailCell';
 import { getFeedRowId } from '@/components/feed/feedRows';
 import { FeedTypeIndicator } from '@/components/feed/FeedTypeIndicator';
 import type { FeedLoadStatus, FeedRow } from '@/components/feed/feedTypes';
+import { PageBackButton } from '@/components/layout/PageScaffold';
+import {
+    ToolbarActions,
+    ToolbarIconButton
+} from '@/components/layout/ToolbarControls';
 import {
     formatCompactDateTime,
     formatDateFilterOrFallback
@@ -20,9 +25,7 @@ import {
 } from '@/services/feedLiveMergeService';
 import { buildFeedRoute } from '@/shared/utils/feedRouteScope';
 import { useDialogStore } from '@/state/dialogStore';
-import { Button } from '@/ui/shadcn/button';
 import { Spinner } from '@/ui/shadcn/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/shadcn/tooltip';
 
 import { EntityDialogTabContent } from '../../EntityDialogScaffold';
 import type { UserDialogProfileRecord } from '../useUserDialogProfileResource';
@@ -32,11 +35,13 @@ export const USER_DIALOG_FEED_LIMIT = 50;
 export function UserDialogFeedPanel({
     active,
     currentUserId,
+    onBack,
     onOpenFullFeed,
     targetUserId
 }: {
     active: boolean;
     currentUserId: string | null;
+    onBack: () => void;
     onOpenFullFeed: () => void;
     targetUserId: string;
 }) {
@@ -108,26 +113,20 @@ export function UserDialogFeedPanel({
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex min-h-8 items-center gap-2">
+                <PageBackButton
+                    label={t('dialog.user.info.header')}
+                    onClick={onBack}
+                />
                 <span className="text-muted-foreground text-sm font-medium">
                     {openFeedLabel}
                 </span>
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon-sm"
-                                className="ml-auto"
-                                aria-label={openFeedLabel}
-                                onClick={onOpenFullFeed}
-                            >
-                                <ArrowUpRightIcon className="size-4" />
-                            </Button>
-                        }
+                <ToolbarActions className="ml-auto">
+                    <ToolbarIconButton
+                        icon={ArrowUpRightIcon}
+                        label={openFeedLabel}
+                        onClick={onOpenFullFeed}
                     />
-                    <TooltipContent>{openFeedLabel}</TooltipContent>
-                </Tooltip>
+                </ToolbarActions>
             </div>
 
             {loadStatus === 'running' ? (
@@ -195,11 +194,13 @@ export function UserDialogFeedPanel({
 export function UserDialogFeedTab({
     active,
     currentUserId,
-    profile
+    profile,
+    onBack
 }: {
     active: boolean;
     currentUserId: string | null;
     profile: UserDialogProfileRecord;
+    onBack: () => void;
 }) {
     const navigate = useNavigate();
     const closeDialog = useDialogStore((state) => state.closeDialog);
@@ -215,6 +216,7 @@ export function UserDialogFeedTab({
             <UserDialogFeedPanel
                 active={active}
                 currentUserId={currentUserId}
+                onBack={onBack}
                 onOpenFullFeed={openFullFeed}
                 targetUserId={targetUserId}
             />

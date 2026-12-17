@@ -4,54 +4,132 @@ import { offlinePresence, onlinePresence } from '@/test/presenceFixtures';
 
 import {
     buildWorldDialogDisplayInstanceRows,
+    customInstanceDescription,
+    friendOnlyWorldInstanceRows,
+    instanceRowCreatorUserId,
     worldDialogInstanceViewer
 } from './worldDialogInstanceRows';
 
 const anonymousViewer = { ageVerified: false, languages: [] };
 
 describe('worldDialogInstanceRows', () => {
-    it('adds a friend instance that is absent from the searched world profile', () => {
+    it('takes the public instance owner from the fetched instance details', () => {
+        expect(
+            instanceRowCreatorUserId(
+                { creatorUserId: '', creatorGroupId: '' },
+                {
+                    type: 'public',
+                    ownerId: 'usr_00000000-0000-0000-0000-000000000001'
+                }
+            )
+        ).toBe('usr_00000000-0000-0000-0000-000000000001');
+        expect(
+            instanceRowCreatorUserId(
+                { creatorUserId: 'usr_listed', creatorGroupId: '' },
+                { ownerId: 'usr_00000000-0000-0000-0000-000000000001' }
+            )
+        ).toBe('usr_listed');
+        expect(
+            instanceRowCreatorUserId(
+                { creatorUserId: '', creatorGroupId: 'grp_team' },
+                { ownerId: 'grp_team' }
+            )
+        ).toBe('');
+    });
+
+    it('lists each unlisted friend instance of the world once so its details can be fetched', () => {
+        const rows = friendOnlyWorldInstanceRows({
+            friendsById: {
+                usr_a: {
+                    id: 'usr_a',
+                    $presence: onlinePresence(
+                        'wrld_test:12345~group(grp_owner)~groupAccessType(public)'
+                    )
+                },
+                usr_b: {
+                    id: 'usr_b',
+                    $presence: onlinePresence(
+                        'wrld_test:12345~group(grp_owner)~groupAccessType(public)'
+                    )
+                },
+                usr_listed: {
+                    id: 'usr_listed',
+                    $presence: onlinePresence('wrld_test:public')
+                },
+                usr_elsewhere: {
+                    id: 'usr_elsewhere',
+                    $presence: onlinePresence('wrld_other:12345')
+                },
+                usr_offline: {
+                    id: 'usr_offline',
+                    $presence: offlinePresence
+                }
+            },
+            instanceRows: [{ id: 'public', location: 'wrld_test:public' }],
+            world: { id: 'wrld_test' }
+        });
+
+        expect(rows).toEqual([
+            expect.objectContaining({
+                id: '12345~group(grp_owner)~groupAccessType(public)',
+                location:
+                    'wrld_test:12345~group(grp_owner)~groupAccessType(public)',
+                users: [],
+                creatorGroupId: 'grp_owner',
+                creatorUserId: ''
+            })
+        ]);
+    });
+
+    it('shows the friends inside a friend instance that is absent from the searched world profile', () => {
+        const friendsById = {
+            usr_friend: {
+                id: 'usr_friend',
+                displayName: 'Friend',
+                $presence: onlinePresence(
+                    'wrld_test:friends-room~friends(usr_owner)~region(jp)'
+                )
+            },
+            usr_roommate: {
+                id: 'usr_roommate',
+                displayName: 'Roommate',
+                $presence: onlinePresence(
+                    'wrld_test:friends-room~friends(usr_owner)~region(jp)'
+                )
+            },
+            usr_other_world: {
+                id: 'usr_other_world',
+                displayName: 'Elsewhere',
+                $presence: onlinePresence(
+                    'wrld_other:friends-room~friends(usr_owner)'
+                )
+            }
+        };
+        const world = { id: 'wrld_test', capacity: 40 };
+        const listedInstanceRows = [
+            {
+                id: 'public',
+                location: 'wrld_test:public',
+                occupants: 1,
+                users: []
+            }
+        ];
         const result = buildWorldDialogDisplayInstanceRows({
             creatorGroupsById: {},
             currentInstanceDetails: {},
-            friendsById: {
-                usr_friend: {
-                    id: 'usr_friend',
-                    displayName: 'Friend',
-                    $presence: onlinePresence(
-                        'wrld_test:friends-room~friends(usr_owner)~region(jp)'
-                    )
-                },
-                usr_roommate: {
-                    id: 'usr_roommate',
-                    displayName: 'Roommate',
-                    $presence: onlinePresence(
-                        'wrld_test:friends-room~friends(usr_owner)~region(jp)'
-                    )
-                },
-                usr_other_world: {
-                    id: 'usr_other_world',
-                    displayName: 'Elsewhere',
-                    $presence: onlinePresence(
-                        'wrld_other:friends-room~friends(usr_owner)'
-                    )
-                }
-            },
+            friendsById,
             instanceRows: [
-                {
-                    id: 'public',
-                    location: 'wrld_test:public',
-                    occupants: 1,
-                    users: []
-                }
+                ...listedInstanceRows,
+                ...friendOnlyWorldInstanceRows({
+                    friendsById,
+                    instanceRows: listedInstanceRows,
+                    world
+                })
             ],
             viewer: anonymousViewer,
             isInstanceLocation: false,
             normalizedWorldId: 'wrld_test',
-            world: {
-                id: 'wrld_test',
-                capacity: 40
-            }
+            world
         });
 
         expect(result.displayInstanceRows).toHaveLength(2);
@@ -475,5 +553,28 @@ describe('worldDialogInstanceRows', () => {
         expect(
             result.displayInstanceRows.map((instance) => instance.id)
         ).toEqual(['adult', 'quiet']);
+    });
+});
+
+describe('customInstanceDescription', () => {
+    const worldDescription =
+        "The scene was recreated from <Some Nights> by Noa-. This map holds many memories for me. Unfortunately, when Noa deleted their account, all their works disappeared along with it. Though I'll never understand why they made that choice, I'll keep this.";
+
+    it('hides the truncated copy of the world description VRChat stores on instances', () => {
+        expect(
+            customInstanceDescription(
+                "The scene was recreated from ≺Some Nights≻ by Noa-․ This map holds many memories for me․ Unfortunately‚ when Noa deleted their account‚ all their works disappeared along with it․ Though I'll never und",
+                worldDescription
+            )
+        ).toBe('');
+    });
+
+    it('keeps a description the host wrote, with VRChat symbols restored', () => {
+        expect(
+            customInstanceDescription(
+                'Chill and sleepǃ Mics off after 2am․',
+                worldDescription
+            )
+        ).toBe('Chill and sleep! Mics off after 2am.');
     });
 });

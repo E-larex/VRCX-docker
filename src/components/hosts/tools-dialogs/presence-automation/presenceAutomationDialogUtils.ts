@@ -1,6 +1,9 @@
 import type { TFunction } from 'i18next';
 
-import type { FavoriteGroup } from '@/domain/favorites/types';
+import type {
+    FavoriteGroup,
+    LocalFavoriteGroup
+} from '@/domain/favorites/types';
 import { accessTypeLocaleKeyMap } from '@/shared/constants/accessType';
 import { userStatusLabel } from '@/shared/utils/userStatus';
 
@@ -9,6 +12,7 @@ const I18N_ROOT = 'view.tools.social_automation';
 export type PresenceRuleActions = Record<string, unknown> & {
     status?: string;
     statusDescription?: string;
+    pronouns?: string;
 };
 
 type PresenceRuleCondition = Record<string, unknown> & {
@@ -220,15 +224,15 @@ export function createGroupOptions({
     localGroups
 }: {
     remoteGroups?: FavoriteGroup[];
-    localGroups?: string[];
+    localGroups?: readonly LocalFavoriteGroup[];
 }): PresenceOption[] {
     const remoteGroupOptions = (remoteGroups || []).map((group) => ({
         value: group.key || '',
         label: group.displayName || group.name || group.key || ''
     }));
     const localGroupOptions = (localGroups || []).map((group) => ({
-        value: `local:${group}`,
-        label: group
+        value: `local:${group.id}`,
+        label: group.name
     }));
     return [...remoteGroupOptions, ...localGroupOptions].filter(
         (group) => group.value
@@ -285,6 +289,9 @@ export function ruleActionSummary(rule: PresenceAutomationRule, t: TFunction) {
     }
     if (hasRuleAction(rule, 'statusDescription')) {
         parts.push(t(`${I18N_ROOT}.signature`));
+    }
+    if (hasRuleAction(rule, 'pronouns')) {
+        parts.push(t(`${I18N_ROOT}.pronouns`));
     }
     return parts.length ? parts.join(' / ') : t(`${I18N_ROOT}.do_not_change`);
 }

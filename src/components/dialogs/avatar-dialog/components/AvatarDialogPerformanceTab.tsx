@@ -63,7 +63,7 @@ function PerformanceFact({
     const suffix = unit && measured !== EMPTY_VALUE ? ` ${unit}` : '';
     return (
         <div className="min-w-0 px-3 py-2">
-            <span className="text-muted-foreground block text-xs">{label}</span>
+            <span className="text-content-tertiary block text-xs">{label}</span>
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Tooltip disabled={!rankLabel}>
                     <TooltipTrigger
@@ -192,7 +192,7 @@ function PlatformPerformanceSection({
             {stats ? (
                 PERFORMANCE_STAT_GROUPS.map((group) => (
                     <section key={group.label} className="space-y-1.5 pt-2">
-                        <h4 className="text-muted-foreground px-3 text-xs font-medium">
+                        <h4 className="text-foreground px-3 text-sm font-semibold">
                             {t(
                                 `dialog.avatar.performance.group.${group.label}`
                             )}

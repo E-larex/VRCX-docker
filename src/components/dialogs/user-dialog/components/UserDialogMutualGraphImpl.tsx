@@ -10,6 +10,7 @@ import { useMutualFriendLabels } from '@/lib/mutual-friends/useMutualFriendLabel
 import { useMutualFriendsLayoutSettings } from '@/lib/mutual-friends/useMutualFriendsLayoutSettings';
 import { useMutualFriendsSigmaLifecycle } from '@/lib/mutual-friends/useMutualFriendsSigmaLifecycle';
 import { openUserDialog } from '@/services/dialogService';
+import { userImage } from '@/services/entityMediaService';
 import { useResolvedThemeMode } from '@/services/themeService';
 import { useDialogStore } from '@/state/dialogStore';
 import { HintTooltip } from '@/ui/hint-tooltip';
@@ -29,16 +30,13 @@ import {
 } from '../userDialogMutualEgoGraph';
 
 export type UserDialogMutualGraphProps = {
-    userId: string;
-    displayName: string;
     rows: readonly Record<string, unknown>[];
 };
 
-export function UserDialogMutualGraph({
-    userId,
-    displayName,
-    rows
-}: UserDialogMutualGraphProps) {
+const EGO_MIN_NODE_SIZE = 10;
+const NODE_IMAGE_RESOLUTION = 128;
+
+export function UserDialogMutualGraph({ rows }: UserDialogMutualGraphProps) {
     const graph = useMutualFriendGraphContext(true);
     const { t } = useTranslation();
     const { layoutSettings, resetLayoutSettings, setLayoutSetting } =
@@ -51,7 +49,6 @@ export function UserDialogMutualGraph({
     const egoGraph = useMemo(() => {
         const rowsById = new Map(rows.map((row) => [row.id, row]));
         return buildUserMutualEgoGraph({
-            center: { id: userId, label: displayName || userId },
             friends: mutualFriendIdsOf(rows).map((id) => {
                 const rowName = rowsById.get(id)?.displayName;
                 return {
@@ -65,18 +62,10 @@ export function UserDialogMutualGraph({
             links: graph.links,
             nodeById: graph.nodeById
         });
-    }, [
-        displayName,
-        friendLabelsById,
-        graph.links,
-        graph.nodeById,
-        rows,
-        userId
-    ]);
+    }, [friendLabelsById, graph.links, graph.nodeById, rows]);
     const { communityIndexById, namedCommunityIndexes } = useMemo(() => {
         const assignment = assignUserMutualEgoCommunities(
             egoGraph,
-            userId,
             resolvedTheme === 'dark'
         );
         return {
@@ -87,28 +76,36 @@ export function UserDialogMutualGraph({
                     .map((community) => community.index)
             )
         };
-    }, [egoGraph, resolvedTheme, userId]);
-    const openNode = useCallback(
-        (nodeId: string) => {
-            if (nodeId !== userId) {
-                openUserDialog({ userId: nodeId });
+    }, [egoGraph, resolvedTheme]);
+    const nodeImageUrlById = useMemo(() => {
+        const urls = new Map<string, string>();
+        for (const row of rows) {
+            const url = userImage(row, NODE_IMAGE_RESOLUTION);
+            if (typeof row.id === 'string' && url) {
+                urls.set(row.id, url);
             }
-        },
-        [userId]
-    );
+        }
+        return urls;
+    }, [rows]);
+    const openNode = useCallback((nodeId: string) => {
+        openUserDialog({ userId: nodeId });
+    }, []);
 
-    const sigma = useMutualFriendsSigmaLifecycle({
-        graph: egoGraph,
-        layoutSettings,
-        communityIndexById,
-        namedCommunityIndexes,
-        resolvedTheme,
-        crossCommunityOnly: false,
-        selectedNodeId: '',
-        selectedNodeIdRef,
-        onSelectNode: openNode,
-        forceLabels: true
-    });
+    const { isLayoutRunning, setGraphElementRef } =
+        useMutualFriendsSigmaLifecycle({
+            graph: egoGraph,
+            layoutSettings,
+            communityIndexById,
+            namedCommunityIndexes,
+            resolvedTheme,
+            crossCommunityOnly: false,
+            selectedNodeId: '',
+            selectedNodeIdRef,
+            onSelectNode: openNode,
+            minNodeSize: EGO_MIN_NODE_SIZE,
+            avoidLabelCollisions: true,
+            nodeImageUrlById
+        });
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5">
@@ -119,10 +116,7 @@ export function UserDialogMutualGraph({
                 />
             ) : null}
             <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-md border">
-                <div
-                    ref={sigma.setGraphElementRef}
-                    className="absolute inset-0"
-                />
+                <div ref={setGraphElementRef} className="absolute inset-0" />
                 <Popover>
                     <HintTooltip
                         label={t('view.charts.mutual_friend.settings.title')}
@@ -167,7 +161,7 @@ export function UserDialogMutualGraph({
                         </Button>
                     </PopoverContent>
                 </Popover>
-                {sigma.isLayoutRunning ? (
+                {isLayoutRunning ? (
                     <div className="absolute inset-0 flex items-center justify-center">
                         <Spinner className="text-muted-foreground size-4" />
                     </div>

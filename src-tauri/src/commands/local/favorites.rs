@@ -15,17 +15,14 @@ use vrcx_0_contracts::{
     SavedGroupFavoriteRemoveInput, SavedGroupFavoritesSnapshot,
 };
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn app__favorite_list(
+pub async fn app__favorite_list(
     state: State<'_, AppState>,
     kind: FavoriteEntityKind,
 ) -> Result<Vec<FavoriteRow>, AppError> {
-    state
-        .runtime_host()
-        .local_data()
-        .favorite_list(kind)
-        .map_err(AppError::from)
+    let local_data = state.runtime_host().local_data().clone();
+    run_blocking("favorite list", move || local_data.favorite_list(kind)).await
 }
 
 #[tauri::command]
@@ -41,17 +38,17 @@ pub async fn app__favorite_local_custom_order(
     .await
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn app__favorite_local_snapshot(
+pub async fn app__favorite_local_snapshot(
     state: State<'_, AppState>,
     kind: FavoriteEntityKind,
 ) -> Result<LocalFavoriteSnapshot, AppError> {
-    state
-        .runtime_host()
-        .local_data()
-        .favorite_snapshot(kind)
-        .map_err(AppError::from)
+    let local_data = state.runtime_host().local_data().clone();
+    run_blocking("favorite local snapshot", move || {
+        local_data.favorite_snapshot(kind)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -65,16 +62,16 @@ pub async fn app__favorite_local_world_details_refresh(
         .await?)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn app__saved_group_favorites_get(
+pub async fn app__saved_group_favorites_get(
     state: State<'_, AppState>,
 ) -> Result<SavedGroupFavoritesSnapshot, AppError> {
-    state
-        .runtime_host()
-        .local_data()
-        .saved_group_favorites_snapshot()
-        .map_err(AppError::from)
+    let local_data = state.runtime_host().local_data().clone();
+    run_blocking("saved group favorites get", move || {
+        local_data.saved_group_favorites_snapshot()
+    })
+    .await
 }
 
 #[tauri::command(async)]
@@ -133,12 +130,12 @@ pub fn favorite_add(
     state: State<'_, AppState>,
     kind: FavoriteEntityKind,
     entity_id: String,
-    group_name: String,
+    group_id: i64,
 ) -> Result<i64, AppError> {
     state
         .runtime_host()
         .local_data()
-        .favorite_add_local(kind, entity_id, group_name)
+        .favorite_add_local(kind, entity_id, group_id)
         .map_err(AppError::from)
 }
 
@@ -146,11 +143,11 @@ pub fn favorite_remove(
     state: State<'_, AppState>,
     kind: FavoriteEntityKind,
     entity_id: String,
-    group_name: String,
+    group_id: i64,
 ) -> Result<i64, AppError> {
     state
         .runtime_host()
         .local_data()
-        .favorite_remove_local(kind, entity_id, group_name)
+        .favorite_remove_local(kind, entity_id, group_id)
         .map_err(AppError::from)
 }

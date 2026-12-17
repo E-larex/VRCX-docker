@@ -10,7 +10,7 @@ Most new code lives in `crates/web-server` and `src/platform/web`:
 
 Web file selections and host file grants are confined to `web-files` under the active data directory, including grants restored from settings. Background sources are checked before scanning or granting any path. Image-cache downloads retain their separate read-only boundary in `crates/web-server/src/files.rs`; desktop file selections keep upstream behavior.
 
-Use the Node.js/npm versions required by [package.json](package.json), a compatible Rust toolchain, and Linux fontconfig development libraries:
+Use the Node.js/npm versions required by [package.json](package.json), a compatible Rust toolchain, and the Linux development packages for fontconfig and D-Bus (on Debian, `libfontconfig1-dev libdbus-1-dev pkg-config cmake clang`):
 
 ```sh
 npm ci
@@ -61,9 +61,15 @@ The build override uses `vrcx-0-web:local` for both services. Include both Compo
 
 [CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and can also be started manually. Frontend formatting, lint, type checking, and tests run on Linux. Changes affecting the Web application, build inputs, deployment, or CI also run Web Rust formatting, Clippy, tests, and the complete browser suite through `.github/actions/check-web-browser`. Rust crate, Cargo, and relevant CI changes additionally check the desktop runtime with default features in a separate job. The Docker job builds the `linux/amd64` image and checks startup, website authentication, origin rejection, and persistence across container recreation with isolated data. Documentation-only changes skip Rust, browser, desktop, and Docker jobs; manual runs execute all checks. CI builds do not publish images; publication follows [RELEASING.md](RELEASING.md).
 
-## Upstream v2.35.0 integration
+## Upstream v2.37.0 integration
 
-The Web host uses upstream `v2.35.0` (`1b83673ba5d1eac524b62a7a2dd953c31745b99c`). It exposes five new commands: answer an assistant approval request, count recent friend visits across worlds, retrieve instance creation options, and read or set a world rating. The shared assistant runtime handles approval per action. Its two runtime selection commands no longer take `allowWrites`. The world friend visits lookup now runs asynchronously.
+The Web host uses upstream `v2.37.0` (`f6a8634031615ce3f75fa79f70ea3237a580e662`). The 444 generated commands include batch avatar summaries, cached user lookups and batched telemetry. The batch telemetry command replaces the single-event command. The review also covers 23 signature changes, including asynchronous storage access and local favorite groups identified by ID.
+
+Heart-rate monitoring, OSC output and game launch profile checks require the desktop host. The Web UI omits the annual recap because its preparation, photos and audio depend on desktop services. The Linux image links the D-Bus library required by the shared Bluetooth dependency. It needs no host D-Bus socket or Bluetooth device.
+
+## Previous upstream v2.35.0 integration
+
+The previous baseline was `v2.35.0` (`1b83673ba5d1eac524b62a7a2dd953c31745b99c`). It exposes five new commands: answer an assistant approval request, count recent friend visits across worlds, retrieve instance creation options, and read or set a world rating. The shared assistant runtime handles approval per action. Its two runtime selection commands no longer take `allowWrites`. The world friend visits lookup now runs asynchronously.
 
 Browser zoom stays native, including when the shared settings contain a desktop Ctrl-wheel zoom preference. The Web settings page and settings search omit both desktop zoom controls.
 

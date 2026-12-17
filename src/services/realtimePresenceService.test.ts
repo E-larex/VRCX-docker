@@ -35,8 +35,8 @@ describe('realtimePresenceService projection boundary', () => {
         const { useRuntimeStore } = await import('@/state/runtimeStore');
         const { useFeedLiveStore } = await import('@/state/feedLiveStore');
         const { useShellStore } = await import('@/state/shellStore');
-        const { useVrcNotificationStore } =
-            await import('@/state/vrcNotificationStore');
+        const { resetVrcNotificationState } =
+            await import('./vrcNotificationService');
 
         useFriendRosterStore.getState().resetRoster();
         useFriendLocationTimeStore.getState().reset();
@@ -55,7 +55,7 @@ describe('realtimePresenceService projection boundary', () => {
         });
         useFeedLiveStore.getState().resetFeedLive();
         useShellStore.getState().clearAllNotifications();
-        useVrcNotificationStore.getState().resetVrcNotificationState();
+        resetVrcNotificationState();
 
         const { resetRealtimeRosterUpdates } =
             await import('./realtimeRosterUpdateQueue');
@@ -371,10 +371,12 @@ describe('realtimePresenceService projection boundary', () => {
         const { useShellStore } = await import('@/state/shellStore');
         const { useVrcNotificationStore } =
             await import('@/state/vrcNotificationStore');
+        const { upsertVrcNotification } =
+            await import('./vrcNotificationService');
         const { handleRealtimeNotificationProjection } =
             await import('./realtimePresenceService');
 
-        useVrcNotificationStore.getState().upsertNotification({
+        upsertVrcNotification({
             id: 'not_1',
             version: 2,
             type: 'invite',
@@ -408,6 +410,58 @@ describe('realtimePresenceService projection boundary', () => {
             message: 'Updated'
         });
         expect(useShellStore.getState().notifiedMenus).toContain(
+            'notification'
+        );
+    });
+
+    it('keeps a read notification read when the realtime feed pushes it again as unseen', async () => {
+        const { useShellStore } = await import('@/state/shellStore');
+        const { useVrcNotificationStore } =
+            await import('@/state/vrcNotificationStore');
+        const { upsertVrcNotification } =
+            await import('./vrcNotificationService');
+        const { handleRealtimeNotificationProjection } =
+            await import('./realtimePresenceService');
+
+        upsertVrcNotification({
+            id: 'not_read',
+            version: 2,
+            type: 'group.invite',
+            seen: true,
+            createdAt: '2026-05-15T00:00:00Z'
+        });
+        useShellStore.getState().clearAllNotifications();
+
+        await handleRealtimeNotificationProjection({
+            generation: 7,
+            upserts: [
+                {
+                    notification: {
+                        id: 'not_read',
+                        version: 2,
+                        type: 'group.invite',
+                        seen: false,
+                        message: 'Pushed again',
+                        createdAt: '2026-05-15T00:00:00Z'
+                    },
+                    notifyMenu: true,
+                    deliverRuntime: false,
+                    runAutomation: false
+                }
+            ],
+            expiredIds: [],
+            seenIds: [],
+            clearMenuIfNoUnseen: false
+        });
+
+        const state = useVrcNotificationStore.getState();
+        expect(state.rows[0]).toMatchObject({
+            id: 'not_read',
+            seen: true,
+            message: 'Pushed again'
+        });
+        expect(state.unseenCount).toBe(0);
+        expect(useShellStore.getState().notifiedMenus).not.toContain(
             'notification'
         );
     });

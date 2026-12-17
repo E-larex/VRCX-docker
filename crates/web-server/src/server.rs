@@ -570,17 +570,50 @@ mod tests {
             data["hostCapabilities"]["runtimeRealtimeTransport"]["available"],
             true
         );
-        let response = router
-            .clone()
-            .oneshot(request(
-                "not_a_command",
+        for (command, args, expected) in [
+            (
+                "app__avatar_resolve_summaries",
+                json!({"avatarIds": []}),
                 json!({}),
-                true,
-                "http://localhost:8080",
-            ))
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+            ),
+            (
+                "app__vrchat_users_get_cached",
+                json!({"userIds": []}),
+                json!({}),
+            ),
+            (
+                "app__telemetry_record_events",
+                json!({"events": []}),
+                Value::Null,
+            ),
+        ] {
+            let response = router
+                .clone()
+                .oneshot(request(command, args, true, "http://localhost:8080"))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{command}");
+            let body = response.into_body().collect().await.unwrap().to_bytes();
+            assert_eq!(
+                serde_json::from_slice::<Value>(&body).unwrap(),
+                expected,
+                "{command}"
+            );
+        }
+        for command in [
+            "not_a_command",
+            "app__heart_rate_status_get",
+            "app__annual_recap_audio_prepare",
+            "app__annual_recap_photo",
+            "app__check_game_launch_profile",
+        ] {
+            let response = router
+                .clone()
+                .oneshot(request(command, json!({}), true, "http://localhost:8080"))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{command}");
+        }
         let response = router
             .clone()
             .oneshot(

@@ -1,5 +1,6 @@
 pub mod asset_bundle_cache;
 pub mod auto_launch;
+pub mod background_thread;
 pub mod calendar;
 pub mod clipboard;
 #[cfg(windows)]
@@ -8,6 +9,7 @@ pub mod discord_rpc;
 pub mod game_launch;
 pub mod game_window;
 pub mod gpu_usage;
+pub mod heart_rate_ble;
 pub mod host_capabilities;
 #[cfg(target_os = "linux")]
 pub mod linux_registry;

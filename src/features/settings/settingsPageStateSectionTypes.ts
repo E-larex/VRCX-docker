@@ -104,9 +104,7 @@ type IntegrationSectionInput = Pick<
 > &
     Pick<
         AvatarProviderState,
-        | 'applyAvatarProviderConfig'
-        | 'avatarProviderConfigRef'
-        | 'saveAvatarProviderConfig'
+        'applyAvatarProviderConfig' | 'saveAvatarProviderConfig'
     >;
 
 export type BuildSettingsPageStateSectionsInput = DialogSectionInput &
@@ -155,6 +153,7 @@ export type BuildSettingsPageStateSectionsInput = DialogSectionInput &
         saveAvatarProviderEnabled: SettingsCallback<[boolean]>;
         saveBoolPreference: SettingsCallback<[string, string, boolean]>;
         saveDiscordBoolPreference: SettingsCallback<[string, boolean]>;
+        saveDiscordListeningText: SettingsCallback<[string]>;
         saveFontFamilyPreference: SettingsCallback<[string]>;
         saveIntegrationBoolPreference: SettingsCallback<
             [string, boolean, SettingsAction]
